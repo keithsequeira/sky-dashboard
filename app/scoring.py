@@ -115,38 +115,51 @@ def score_soccer(
     return SoccerScore("MAYBE", "Borderline: " + ", ".join(hints))
 
 
-def _next_soccer_session_window(now: datetime, tz: ZoneInfo) -> tuple[datetime, datetime]:
-    """Find next Tue/Fri 08:00-10:00 local session window."""
+def _next_soccer_session_windows(
+    now: datetime,
+    tz: ZoneInfo,
+    *,
+    count: int = 2,
+) -> list[tuple[datetime, datetime]]:
+    """Next Tue/Fri 08:00-10:00 local session windows starting from `now`."""
     target_weekdays = (1, 4)  # Tue, Fri where Monday=0
-    candidates: list[datetime] = []
     local_now = now.astimezone(tz)
-    for wd in target_weekdays:
-        days_ahead = (wd - local_now.weekday()) % 7
-        start = (local_now + timedelta(days=days_ahead)).replace(
-            hour=8, minute=0, second=0, microsecond=0
+
+    windows: list[tuple[datetime, datetime]] = []
+    # Search forward; at most we need a couple of weeks to find 2 sessions.
+    for day_offset in range(0, 21):
+        day = local_now.date() + timedelta(days=day_offset)
+        if day.weekday() not in target_weekdays:
+            continue
+
+        start = datetime.combine(day, datetime.min.time()).replace(
+            hour=8, minute=0, second=0, microsecond=0, tzinfo=tz
         )
-        # If today's session already ended, jump one week.
-        if days_ahead == 0 and local_now >= start + timedelta(hours=2):
-            start += timedelta(days=7)
-        candidates.append(start)
-    start_next = min(candidates)
-    return start_next, start_next + timedelta(hours=2)
+        end = start + timedelta(hours=2)
+
+        # Skip windows that already ended.
+        if end <= local_now:
+            continue
+
+        windows.append((start, end))
+        if len(windows) >= count:
+            break
+
+    return windows
 
 
-def score_next_scheduled_soccer(
-    weather: WeatherBundle | None,
+def score_soccer_session_window(
+    weather: WeatherBundle,
     tz_name: str,
-) -> ScheduledSoccerScore | None:
-    """Score next Tue/Fri 8-10am window; fallback to UNAVAILABLE if out of forecast."""
-    if weather is None:
-        return None
-
+    start: datetime,
+    end: datetime,
+) -> ScheduledSoccerScore:
     tz = ZoneInfo(tz_name)
-    now = datetime.now(tz)
-    start, end = _next_soccer_session_window(now, tz)
-    session_label = f"{start.strftime('%a %H:%M')} - {end.strftime('%H:%M')}"
-    points = [h for h in weather.hourly if start <= h.time.astimezone(tz) < end]
+    start_local = start.astimezone(tz)
+    end_local = end.astimezone(tz)
+    session_label = f"{start_local.strftime('%a %H:%M')} - {end_local.strftime('%H:%M')}"
 
+    points = [h for h in weather.hourly if start_local <= h.time.astimezone(tz) < end_local]
     if not points:
         return ScheduledSoccerScore(
             verdict="UNAVAILABLE",
@@ -195,6 +208,35 @@ def score_next_scheduled_soccer(
         f"Borderline session: rain <= {rain_peak}%, wind <= {wind_peak:.0f} mph, temps {temp_min:.0f}-{temp_max:.0f} F.",
         session_label,
     )
+
+
+def score_next_two_scheduled_soccer(
+    weather: WeatherBundle | None,
+    tz_name: str,
+    *,
+    count: int = 2,
+) -> list[ScheduledSoccerScore] | None:
+    """Score the next `count` Tue/Fri 08:00-10:00 sessions."""
+    if weather is None:
+        return None
+
+    tz = ZoneInfo(tz_name)
+    now = datetime.now(tz)
+    windows = _next_soccer_session_windows(now, tz, count=count)
+    scores: list[ScheduledSoccerScore] = []
+    for start, end in windows:
+        scores.append(score_soccer_session_window(weather, tz_name, start, end))
+
+    # Defensive: if we couldn't find enough windows (unlikely), pad with UNAVAILABLE.
+    while len(scores) < count:
+        scores.append(
+            ScheduledSoccerScore(
+                verdict="UNAVAILABLE",
+                reason="Could not determine upcoming soccer session time.",
+                session_label="Tue/Fri 08:00 - 10:00",
+            )
+        )
+    return scores[:count]
 
 
 def score_stargazing_current(

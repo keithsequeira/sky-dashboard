@@ -92,6 +92,7 @@ def _parse_local_time(iso: str, tz: ZoneInfo) -> datetime:
 
 def fetch_weather(latitude: float, longitude: float, timezone: str) -> WeatherBundle:
     """Fetch current + 12h hourly from Open-Meteo. Raises on HTTP/parse errors."""
+    forecast_hours = 168
     params: dict[str, Any] = {
         "latitude": latitude,
         "longitude": longitude,
@@ -119,7 +120,7 @@ def fetch_weather(latitude: float, longitude: float, timezone: str) -> WeatherBu
                 "visibility",
             ]
         ),
-        "forecast_hours": 48,
+        "forecast_hours": forecast_hours,
     }
     tz = ZoneInfo(timezone)
     logger.info("Requesting Open-Meteo forecast lat=%s lon=%s", latitude, longitude)
@@ -140,7 +141,8 @@ def fetch_weather(latitude: float, longitude: float, timezone: str) -> WeatherBu
     vis = hourly.get("visibility") or []
 
     points: list[HourlyPoint] = []
-    for i, t in enumerate(times_raw[:48]):
+    # Open-Meteo typically returns `forecast_hours + 1` hourly points (inclusive range).
+    for i, t in enumerate(times_raw[: forecast_hours + 1]):
         points.append(
             HourlyPoint(
                 time=_parse_local_time(t, tz),

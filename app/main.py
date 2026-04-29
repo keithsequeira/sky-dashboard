@@ -17,7 +17,7 @@ from .scoring import (
     best_soccer_window,
     best_stargazing_window,
     build_scores,
-    score_next_scheduled_soccer,
+    score_next_two_scheduled_soccer,
 )
 from .weather import fetch_weather_safe
 
@@ -84,13 +84,14 @@ async def dashboard(request: Request) -> HTMLResponse:
     soccer_window = (
         best_soccer_window(weather.hourly[:12], tz) if weather else "Weather unavailable."
     )
-    soccer_schedule = score_next_scheduled_soccer(weather, tz_name)
+    soccer_schedules = score_next_two_scheduled_soccer(weather, tz_name)
     star_window = (
         best_stargazing_window(weather.hourly, astro.sun, tz) if weather else "Weather unavailable."
     )
-    soccer_primary_class = _soccer_css(
-        soccer_schedule.verdict if soccer_schedule else (soccer.verdict if soccer else None)
+    soccer_primary_verdict = (
+        soccer_schedules[0].verdict if soccer_schedules else (soccer.verdict if soccer else None)
     )
+    soccer_primary_class = _soccer_css(soccer_primary_verdict)
 
     ctx = {
         "location_name": place,
@@ -101,7 +102,7 @@ async def dashboard(request: Request) -> HTMLResponse:
         "weather_error": weather_error,
         "astro": astro,
         "soccer": soccer,
-        "soccer_schedule": soccer_schedule,
+        "soccer_schedules": soccer_schedules,
         "stargaze": stargaze,
         "soccer_class": soccer_primary_class,
         "soccer_daily_class": _soccer_css(soccer.verdict if soccer else None),

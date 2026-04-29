@@ -28,10 +28,15 @@
   <main class="grid">
     <section class="card card-status {{ soccer_class }}">
       <h2>Soccer outside</h2>
-      {% if soccer_schedule %}
-      <p class="window"><span class="label">Next scheduled session</span> {{ soccer_schedule.session_label }}</p>
-      <p class="verdict">{{ soccer_schedule.verdict }}</p>
-      <p class="reason">{{ soccer_schedule.reason }}</p>
+      {% if soccer_schedules %}
+      <p class="window"><span class="label">Next scheduled session</span> {{ soccer_schedules[0].session_label }}</p>
+      <p class="verdict">{{ soccer_schedules[0].verdict }}</p>
+      <p class="reason">{{ soccer_schedules[0].reason }}</p>
+      {% if soccer_schedules|length > 1 %}
+      <p class="window"><span class="label">Also on</span> {{ soccer_schedules[1].session_label }}</p>
+      <p class="verdict small">{{ soccer_schedules[1].verdict }}</p>
+      <p class="reason small">{{ soccer_schedules[1].reason }}</p>
+      {% endif %}
       {% if soccer %}
       <div class="subcard {{ soccer_daily_class }}">
         <h3>Today's soccer outlook</h3>
