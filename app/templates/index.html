@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="refresh" content="900" />
+  <title>Sky Dashboard | {{ location_name }}</title>
+  <link rel="stylesheet" href="{{ request.url_for('static', path='style.css') }}" />
+</head>
+<body>
+  <header class="page-header">
+    <h1>Sky Dashboard</h1>
+    <p class="subhead">{{ location_name }} | {{ "%.4f"|format(latitude) }}, {{ "%.4f"|format(longitude) }} | {{ timezone }}</p>
+  </header>
+
+  {% if weather_error %}
+  <div class="banner banner-error" role="alert">
+    <strong>Weather unavailable.</strong> {{ weather_error }}
+  </div>
+  {% endif %}
+
+  {% if astro.error %}
+  <div class="banner banner-warn" role="status">
+    <strong>Sky note.</strong> {{ astro.error }}
+  </div>
+  {% endif %}
+
+  <main class="grid">
+    <section class="card card-status {{ soccer_class }}">
+      <h2>Soccer outside</h2>
+      {% if soccer_schedule %}
+      <p class="window"><span class="label">Next scheduled session</span> {{ soccer_schedule.session_label }}</p>
+      <p class="verdict">{{ soccer_schedule.verdict }}</p>
+      <p class="reason">{{ soccer_schedule.reason }}</p>
+      {% if soccer %}
+      <div class="subcard {{ soccer_daily_class }}">
+        <h3>Today's soccer outlook</h3>
+        <p class="verdict small">{{ soccer.verdict }}</p>
+        <p class="reason small">{{ soccer.reason }}</p>
+        <p class="window"><span class="label">Best window</span> {{ soccer_window }}</p>
+      </div>
+      {% endif %}
+      {% elif soccer %}
+      <p class="verdict">{{ soccer.verdict }}</p>
+      <p class="reason">{{ soccer.reason }}</p>
+      <p class="window"><span class="label">Best window</span> {{ soccer_window }}</p>
+      {% else %}
+      <p class="verdict muted">—</p>
+      <p class="reason">Need live weather to score soccer conditions.</p>
+      {% endif %}
+    </section>
+
+    <section class="card card-status {{ stargaze_class }}">
+      <h2>Stargazing now</h2>
+      {% if stargaze %}
+      <p class="verdict">{{ stargaze.verdict }}</p>
+      <p class="reason">{{ stargaze.reason }}</p>
+      <p class="window"><span class="label">Best window</span> {{ stargazing_window }}</p>
+      <div class="subcard {{ stargaze_fc_class }}">
+        <h3>Tonight's outlook</h3>
+        <p class="verdict small">{{ stargaze.forecast_verdict }}</p>
+        <p class="reason small">{{ stargaze.forecast_reason }}</p>
+      </div>
+      {% else %}
+      <p class="verdict muted">—</p>
+      <p class="reason">Need live weather for sky quality hints.</p>
+      {% endif %}
+    </section>
+
+    <details class="accordion">
+      <summary>Weather details</summary>
+      <section class="card card-weather">
+        <h2>Weather</h2>
+        {% if weather %}
+        <dl class="stats">
+          <dt>Right now</dt>
+          <dd>{{ weather.current_condition_summary }}</dd>
+          <dt>Temperature</dt>
+          <dd>{% if weather.current_temperature_f is not none %}{{ "%.0f"|format(weather.current_temperature_f) }} °F{% else %}—{% endif %}</dd>
+          <dt>Rain chance</dt>
+          <dd>{% if weather.current_precipitation_probability is not none %}{{ weather.current_precipitation_probability }}%{% else %}—{% endif %}</dd>
+          <dt>Cloud cover</dt>
+          <dd>{% if weather.current_cloud_cover is not none %}{{ weather.current_cloud_cover }}%{% else %}—{% endif %}</dd>
+          <dt>Wind</dt>
+          <dd>{% if weather.current_wind_speed_mph is not none %}{{ "%.0f"|format(weather.current_wind_speed_mph) }} mph{% else %}—{% endif %}</dd>
+          <dt>Visibility</dt>
+          <dd>{% if visibility_mi %}{{ visibility_mi }}{% else %}—{% endif %}</dd>
+        </dl>
+        <h3 class="table-title">Next 12 hours</h3>
+        <div class="table-wrap">
+          <table class="hourly">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>°F</th>
+                <th>Rain%</th>
+                <th>Cloud%</th>
+                <th>Wind</th>
+                <th>Vis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in weather.hourly[:12] %}
+              <tr>
+                <td>{{ row.time.strftime("%H:%M") }}</td>
+                <td>{% if row.temperature_f is not none %}{{ "%.0f"|format(row.temperature_f) }}{% else %}—{% endif %}</td>
+                <td>{% if row.precipitation_probability is not none %}{{ row.precipitation_probability }}{% else %}—{% endif %}</td>
+                <td>{% if row.cloud_cover is not none %}{{ row.cloud_cover }}{% else %}—{% endif %}</td>
+                <td>{% if row.wind_speed_mph is not none %}{{ "%.0f"|format(row.wind_speed_mph) }}{% else %}—{% endif %}</td>
+                <td>{% if row.visibility_m is not none %}{{ "%.0f"|format(row.visibility_m / 1609.34) }}{% else %}—{% endif %}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="meta">Updated {{ weather.fetched_at.strftime("%Y-%m-%d %H:%M") }} local</p>
+        {% else %}
+        <p class="muted">No weather data.</p>
+        {% endif %}
+      </section>
+    </details>
+
+    <details class="accordion">
+      <summary>Sky details</summary>
+      <section class="card card-sky">
+        <h2>Sun &amp; moon</h2>
+        <dl class="stats">
+          <dt>Sunset</dt>
+          <dd>{{ astro.sun.sunset.strftime("%H:%M") }}</dd>
+          <dt>Astronomical dusk</dt>
+          <dd>{{ astro.sun.astronomical_dusk.strftime("%H:%M") }}</dd>
+          <dt>Astronomical dawn (next)</dt>
+          <dd>{{ astro.sun.astronomical_dawn_next.strftime("%H:%M") }}</dd>
+          <dt>Moon</dt>
+          <dd>{{ astro.moon.phase_label }} (~{{ "%.0f"|format(astro.moon.illumination_percent) }}% lit)</dd>
+        </dl>
+
+        <h3 class="table-title">Tonight's bright objects</h3>
+        <ul class="object-list">
+          {% for p in astro.planets %}
+          <li class="{% if p.visible %}obj-visible{% else %}obj-hidden{% endif %}">
+            <span class="obj-name">{{ p.name }}</span>
+            <span class="obj-detail">{{ p.detail }}</span>
+          </li>
+          {% endfor %}
+          {% if astro.planets|length == 0 %}
+          <li class="muted">Planet list unavailable.</li>
+          {% endif %}
+        </ul>
+      </section>
+    </details>
+  </main>
+
+  <footer class="page-footer">
+    <p>Refreshes every 15 minutes · Open-Meteo · Astral · Skyfield</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,119 @@
+"""FastAPI entrypoint for the Sky Dashboard."""
+
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from .astronomy import AstronomyBundle, build_astronomy_bundle
+from .config import get_settings
+from .scoring import (
+    best_soccer_window,
+    best_stargazing_window,
+    build_scores,
+    score_next_scheduled_soccer,
+)
+from .weather import fetch_weather_safe
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+app = FastAPI(title="Sky Dashboard", version="1.0.0")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+
+def _soccer_css(verdict: str | None) -> str:
+    if verdict == "GO":
+        return "status-go"
+    if verdict == "MAYBE":
+        return "status-maybe"
+    if verdict == "NO":
+        return "status-no"
+    if verdict == "UNAVAILABLE":
+        return "status-unknown"
+    return "status-unknown"
+
+
+def _star_css(verdict: str | None) -> str:
+    if verdict == "EXCELLENT":
+        return "status-excellent"
+    if verdict == "FAIR":
+        return "status-fair"
+    if verdict == "POOR":
+        return "status-poor"
+    return "status-unknown"
+
+
+def _visibility_mi(visibility_m: float | None) -> str | None:
+    if visibility_m is None:
+        return None
+    return f"{visibility_m / 1609.34:.1f} mi"
+
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard(request: Request) -> HTMLResponse:
+    settings = get_settings()
+    lat, lon = settings.latitude, settings.longitude
+    tz_name = settings.timezone
+    place = settings.location_name
+
+    weather, weather_error = fetch_weather_safe(lat, lon, tz_name)
+    astro: AstronomyBundle = build_astronomy_bundle(lat, lon, tz_name)
+    soccer, stargaze = build_scores(
+        weather,
+        astro.sun,
+        astro.moon.illumination_percent,
+        lat,
+        lon,
+        tz_name,
+    )
+
+    tz = ZoneInfo(tz_name)
+    soccer_window = (
+        best_soccer_window(weather.hourly[:12], tz) if weather else "Weather unavailable."
+    )
+    soccer_schedule = score_next_scheduled_soccer(weather, tz_name)
+    star_window = (
+        best_stargazing_window(weather.hourly, astro.sun, tz) if weather else "Weather unavailable."
+    )
+    soccer_primary_class = _soccer_css(
+        soccer_schedule.verdict if soccer_schedule else (soccer.verdict if soccer else None)
+    )
+
+    ctx = {
+        "location_name": place,
+        "latitude": lat,
+        "longitude": lon,
+        "timezone": tz_name,
+        "weather": weather,
+        "weather_error": weather_error,
+        "astro": astro,
+        "soccer": soccer,
+        "soccer_schedule": soccer_schedule,
+        "stargaze": stargaze,
+        "soccer_class": soccer_primary_class,
+        "soccer_daily_class": _soccer_css(soccer.verdict if soccer else None),
+        "stargaze_class": _star_css(stargaze.verdict if stargaze else None),
+        "stargaze_fc_class": _star_css(stargaze.forecast_verdict if stargaze else None),
+        "soccer_window": soccer_window,
+        "stargazing_window": star_window,
+        "visibility_mi": _visibility_mi(weather.current_visibility_m) if weather else None,
+    }
+    logger.info("Rendered dashboard for %s", place)
+    return templates.TemplateResponse(
+        request=request,
+        name="index.html",
+        context=ctx,
+    )
