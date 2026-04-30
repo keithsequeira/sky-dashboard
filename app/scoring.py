@@ -39,6 +39,14 @@ class StargazeScore:
     forecast_reason: str
 
 
+@dataclass
+class HourlyStargazeRow:
+    time: datetime
+    cloud_cover: int
+    rain_probability: int
+    verdict: StargazeVerdict
+
+
 def _hourly_in_night(
     hourly: list[HourlyPoint],
     night_start: datetime,
@@ -298,6 +306,65 @@ def score_stargazing_forecast_night(
         "FAIR",
         f"Tonight mixed but workable (clouds ≤{cloud}%, rain ≤{rain}%), moon ~{moon_illumination_pct:.0f}% lit.",
     )
+
+
+def score_stargazing_hour(
+    cloud_pct: int | None,
+    rain_pct: int | None,
+    weather_code: int | None,
+    moon_illumination_pct: float,
+) -> StargazeVerdict:
+    cloud = cloud_pct if cloud_pct is not None else 50
+    rain = rain_pct if rain_pct is not None else 0
+
+    if is_thunderstorm_code(weather_code) or cloud > 50 or rain > 40:
+        return "POOR"
+    if cloud < 25 and rain < 20 and moon_illumination_pct <= 40:
+        return "EXCELLENT"
+    return "FAIR"
+
+
+def build_stargazing_hourly_rows(
+    hourly: list[HourlyPoint],
+    sunset: datetime,
+    tz: ZoneInfo,
+    moon_illumination_pct: float,
+) -> list[HourlyStargazeRow]:
+    """Build sunset->22:00 local mini table rows for stargazing."""
+    if not hourly:
+        return []
+
+    sunset_local = sunset.astimezone(tz)
+    cutoff = sunset_local.replace(hour=22, minute=0, second=0, microsecond=0)
+    if cutoff <= sunset_local:
+        return []
+
+    rows: list[HourlyStargazeRow] = []
+    for h in hourly:
+        t = h.time if h.time.tzinfo else h.time.replace(tzinfo=tz)
+        tl = t.astimezone(tz)
+        if sunset_local <= tl <= cutoff:
+            cloud = h.cloud_cover if h.cloud_cover is not None else 50
+            rain = (
+                h.precipitation_probability
+                if h.precipitation_probability is not None
+                else 0
+            )
+            verdict = score_stargazing_hour(
+                h.cloud_cover,
+                h.precipitation_probability,
+                h.weather_code,
+                moon_illumination_pct,
+            )
+            rows.append(
+                HourlyStargazeRow(
+                    time=tl,
+                    cloud_cover=cloud,
+                    rain_probability=rain,
+                    verdict=verdict,
+                )
+            )
+    return rows
 
 
 def best_soccer_window(hourly: list[HourlyPoint], tz: ZoneInfo) -> str:

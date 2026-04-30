@@ -45,6 +45,7 @@ class AstronomyBundle:
     sun: SunTwilightInfo
     moon: MoonInfo
     planets: list[PlanetVisibility]
+    dso_hints: list[str]
     error: str | None
 
 
@@ -90,6 +91,50 @@ def compute_sun_twilight(latitude: float, longitude: float, tz_name: str, on: da
         night_start=astro_dusk,
         night_end=astro_dawn,
     )
+
+
+def tonight_dso_hints(latitude: float, moon_illumination_pct: float, month: int) -> list[str]:
+    """Short seasonal deep-sky hints (not a full catalog); complements planet ephemeris."""
+    hints: list[str] = []
+    illum = moon_illumination_pct
+    northern = latitude >= 0.0
+
+    if illum > 70:
+        hints.append(
+            "Bright Moon washes out faint galaxies and most nebulae—bright planets and star clusters are easier."
+        )
+    elif illum > 40:
+        hints.append(
+            "Some moonlight: try brighter Messier targets (e.g. Orion Nebula, globulars) when skies are clear."
+        )
+    else:
+        hints.append(
+            "Darker skies tonight: faint galaxies and emission nebulae are realistic if forecast stays clear."
+        )
+
+    # Rough hemisphere-aligned seasons by calendar month
+    if northern:
+        if month in (12, 1, 2):
+            hints.append("Winter highlights: Orion Nebula (M42), Andromeda Galaxy (M31), Pleiades (M45).")
+        elif month in (3, 4, 5):
+            hints.append("Spring highlights: galaxies in Leo/Virgo (e.g. M65/M66), Beehive (M44).")
+        elif month in (6, 7, 8):
+            hints.append(
+                "Summer Milky Way: Lagoon (M8), Swan (M17), Hercules globular (M13), many open clusters."
+            )
+        else:
+            hints.append("Autumn highlights: Andromeda (M31), Pegasus galaxy chain, bright clusters.")
+    else:
+        if month in (12, 1, 2):
+            hints.append("Southern summer sky: Milky Way band; Large/Small Magellanic Clouds; Omega Centauri.")
+        elif month in (3, 4, 5):
+            hints.append("Autumn (southern): good galaxy fields toward Virgo/Fornax when Moon allows.")
+        elif month in (6, 7, 8):
+            hints.append("Winter (southern): Orion/Sirius region—Orion Nebula (M42), bright open clusters.")
+        else:
+            hints.append("Spring (southern): Carina, Southern Cross region—Eta Carinae Nebula, Jewel Box.")
+
+    return hints[:3]
 
 
 def compute_moon(on_local_date: date) -> MoonInfo:
@@ -205,6 +250,7 @@ def build_astronomy_bundle(latitude: float, longitude: float, tz_name: str) -> A
             sun=sun_info,
             moon=compute_moon(today),
             planets=[],
+            dso_hints=[],
             error=msg,
         )
 
@@ -221,10 +267,12 @@ def build_astronomy_bundle(latitude: float, longitude: float, tz_name: str) -> A
             sun=sun_info,
             moon=moon,
             planets=[],
+            dso_hints=tonight_dso_hints(latitude, moon.illumination_percent, today.month),
             error="Planet visibility could not be computed (ephemeris or network issue).",
         )
 
-    return AstronomyBundle(sun=sun_info, moon=moon, planets=planets, error=None)
+    dso = tonight_dso_hints(latitude, moon.illumination_percent, today.month)
+    return AstronomyBundle(sun=sun_info, moon=moon, planets=planets, dso_hints=dso, error=None)
 
 
 def is_astronomical_night_now(latitude: float, longitude: float, tz_name: str, now: datetime | None = None) -> bool:

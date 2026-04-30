@@ -27,7 +27,8 @@
 }
 
 html {
-  font-size: clamp(15px, 2.2vw, 20px);
+  /* Slightly smaller base on narrow viewports so 800×480 kiosks fit content */
+  font-size: clamp(13px, 2vw, 20px);
 }
 
 body {
@@ -124,7 +125,8 @@ body {
   margin: 0;
 }
 
-@media (min-width: 700px) {
+/* Two-column dashboard only on wider screens — 7" Pi (800×480) stays single column */
+@media (min-width: 960px) {
   .grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -207,7 +209,7 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-bottom: 0.2rem;
-  color: var(--muted);
+  color: #a8b2bf;
 }
 
 .subcard {
@@ -223,6 +225,37 @@ body {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+.score-line {
+  display: grid;
+  grid-template-columns: minmax(3.2rem, auto) 1fr;
+  align-items: start;
+  gap: 0.35rem;
+}
+
+.score-line .verdict {
+  margin: 0;
+  line-height: 1;
+}
+
+.score-line .reason {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.score-line--small {
+  grid-template-columns: minmax(2.4rem, auto) 1fr;
+  gap: 0.28rem;
+}
+
+.block-sep {
+  margin: 0.38rem 0 0.34rem;
+  border-top: 1px solid rgba(160, 175, 195, 0.16);
+}
+
+.mini-list-wrap {
+  margin-top: 0.2rem;
 }
 
 /* Status card accents */
@@ -321,6 +354,34 @@ body {
   border-bottom: none;
 }
 
+.hourly-mini-wrap {
+  margin-top: 0.2rem;
+}
+
+.hourly-mini {
+  font-size: 0.78rem;
+}
+
+.hourly-mini th,
+.hourly-mini td {
+  padding: 0.22rem 0.28rem;
+}
+
+.score-excellent {
+  color: #7ee787;
+  font-weight: 700;
+}
+
+.score-fair {
+  color: #d29922;
+  font-weight: 700;
+}
+
+.score-poor {
+  color: #ff7b72;
+  font-weight: 700;
+}
+
 .meta {
   margin: 0.75rem 0 0;
   font-size: 0.8rem;
@@ -363,6 +424,66 @@ body {
   color: var(--muted);
 }
 
+.object-list--compact li {
+  padding: 0.35rem 0;
+  font-size: 0.88rem;
+}
+
+/* One line per object: saves vertical space on 7" / 800×480 */
+.object-list--inline li {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.object-list--inline li:last-child {
+  border-bottom: none;
+}
+
+.object-list--inline .obj-name {
+  flex: 0 0 auto;
+  min-width: 3.5rem;
+}
+
+.object-list--inline .obj-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sky-line {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+}
+
+.dso-hint-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dso-hint-list li {
+  margin: 0 0 0.45rem;
+  padding-left: 0.75rem;
+  position: relative;
+  font-size: 0.88rem;
+  color: var(--muted);
+  line-height: 1.38;
+}
+
+.dso-hint-list li::before {
+  content: "·";
+  position: absolute;
+  left: 0;
+  color: var(--text);
+}
+
 .page-footer {
   padding: 1rem 1.25rem 2rem;
   text-align: center;
@@ -371,72 +492,198 @@ body {
   border-top: 1px solid var(--border);
 }
 
-@media (max-height: 520px), (max-width: 820px) {
+/* 7" Raspberry Pi layout (800x480-ish): use full width, avoid cut-off */
+@media (max-width: 820px) and (max-height: 520px) {
   html {
-    font-size: 14px;
+    font-size: 12px;
+  }
+
+  body {
+    overflow: hidden;
   }
 
   .page-header {
-    padding: 0.7rem 0.95rem 0.45rem;
+    padding: 0.45rem 0.55rem 0.3rem;
   }
 
   .page-header h1 {
-    font-size: 1.45rem;
+    font-size: 1.1rem;
+    margin-bottom: 0.12rem;
   }
 
   .subhead {
-    font-size: 0.84rem;
+    font-size: 0.64rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .banner {
+    margin: 0.3rem 0.55rem 0;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
   }
 
   .grid {
-    gap: 0.75rem;
-    padding: 0.75rem 0.95rem 1rem;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+    padding: 0.45rem 0.55rem 0.4rem;
+    height: calc(100vh - 54px);
+    align-content: start;
+    overflow: hidden;
   }
 
   .card {
-    padding: 0.85rem 0.95rem;
-    border-radius: 10px;
+    padding: 0.5rem 0.58rem;
+    border-radius: 8px;
   }
 
   .card h2 {
-    font-size: 1rem;
-    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+    margin-bottom: 0.25rem;
+    letter-spacing: 0.035em;
+  }
+
+  .card h3,
+  .table-title {
+    margin-top: 0.35rem;
+    margin-bottom: 0.15rem;
+    font-size: 0.7rem;
   }
 
   .verdict {
-    font-size: clamp(1.9rem, 6.8vw, 2.7rem);
+    font-size: clamp(1.3rem, 4.3vw, 1.85rem);
+    margin-bottom: 0.12rem;
+  }
+
+  .verdict.small {
+    font-size: 0.96rem;
+    margin-top: 0;
+    margin-bottom: 0.05rem;
   }
 
   .reason {
-    font-size: 0.95rem;
-    margin-bottom: 0.55rem;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    margin-bottom: 0.25rem;
+  }
+
+  .reason.small {
+    font-size: 0.68rem;
+  }
+
+  .window {
+    font-size: 0.66rem;
+  }
+
+  .window .label {
+    font-size: 0.58rem;
+    margin-bottom: 0.04rem;
+    color: #b4bfcc;
+  }
+
+  .subcard {
+    margin-top: 0.35rem;
+    padding: 0.35rem 0.45rem;
+    border-radius: 7px;
+  }
+
+  .subcard h3 {
+    margin-bottom: 0.15rem;
+  }
+
+  /* Keep verbose text controlled so cards fit the viewport */
+  .card-status .reason {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .score-line {
+    gap: 0.24rem;
+    grid-template-columns: minmax(2.7rem, auto) 1fr;
+  }
+
+  .score-line .reason {
+    line-height: 1.16;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .score-line--small {
+    grid-template-columns: 1fr;
+    gap: 0.06rem;
+  }
+
+  .score-line--small .reason {
+    -webkit-line-clamp: 2;
+  }
+
+  .score-line--small .verdict {
+    margin-bottom: 0.02rem;
+  }
+
+  .block-sep {
+    margin: 0.26rem 0 0.22rem;
+    border-top-color: rgba(180, 194, 210, 0.18);
+  }
+
+  .hourly-mini {
+    font-size: 0.62rem;
+  }
+
+  .hourly-mini th,
+  .hourly-mini td {
+    padding: 0.12rem 0.16rem;
+  }
+
+  /* Keep mini table compact by showing first few evening rows */
+  .hourly-mini tbody tr:nth-child(n + 6) {
+    display: none;
+  }
+
+  .object-list--inline li {
+    padding: 0.06rem 0;
+    gap: 0.25rem;
+  }
+
+  .object-list--inline .obj-name {
+    min-width: 2.7rem;
+  }
+
+  .object-list--inline .obj-detail {
+    font-size: 0.62rem;
+  }
+
+  .sky-line {
+    font-size: 0.68rem;
+    margin-bottom: 0.1rem;
+  }
+
+  .dso-hint-list li {
+    margin: 0 0 0.14rem;
+    padding-left: 0.5rem;
+    font-size: 0.64rem;
+    line-height: 1.16;
+  }
+
+  /* Keep just top two hints in the always-visible card */
+  .dso-hint-list li:nth-child(n + 3) {
+    display: none;
   }
 
   .accordion {
-    border-radius: 10px;
+    border-radius: 8px;
   }
 
   .accordion summary {
-    padding: 0.72rem 0.9rem;
-    font-size: 0.86rem;
-  }
-
-  .hourly {
-    font-size: 0.82rem;
-  }
-
-  .hourly th,
-  .hourly td {
-    padding: 0.3rem 0.35rem;
-  }
-
-  .object-list li {
-    padding: 0.35rem 0;
-    font-size: 0.86rem;
-  }
-
-  .obj-detail {
-    font-size: 0.76rem;
+    padding: 0.36rem 0.48rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.03em;
   }
 
   .page-footer {

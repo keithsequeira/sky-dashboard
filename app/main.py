@@ -16,6 +16,7 @@ from .config import get_settings
 from .scoring import (
     best_soccer_window,
     best_stargazing_window,
+    build_stargazing_hourly_rows,
     build_scores,
     score_next_two_scheduled_soccer,
 )
@@ -88,10 +89,25 @@ async def dashboard(request: Request) -> HTMLResponse:
     star_window = (
         best_stargazing_window(weather.hourly, astro.sun, tz) if weather else "Weather unavailable."
     )
+    stargaze_hourly_rows = (
+        build_stargazing_hourly_rows(
+            weather.hourly,
+            astro.sun.sunset,
+            tz,
+            astro.moon.illumination_percent,
+        )
+        if weather
+        else []
+    )
     soccer_primary_verdict = (
         soccer_schedules[0].verdict if soccer_schedules else (soccer.verdict if soccer else None)
     )
     soccer_primary_class = _soccer_css(soccer_primary_verdict)
+
+    stargaze_primary_verdict = (
+        stargaze.forecast_verdict if stargaze else None
+    )
+    stargaze_class = _star_css(stargaze_primary_verdict)
 
     ctx = {
         "location_name": place,
@@ -106,10 +122,10 @@ async def dashboard(request: Request) -> HTMLResponse:
         "stargaze": stargaze,
         "soccer_class": soccer_primary_class,
         "soccer_daily_class": _soccer_css(soccer.verdict if soccer else None),
-        "stargaze_class": _star_css(stargaze.verdict if stargaze else None),
-        "stargaze_fc_class": _star_css(stargaze.forecast_verdict if stargaze else None),
+        "stargaze_class": stargaze_class,
         "soccer_window": soccer_window,
         "stargazing_window": star_window,
+        "stargaze_hourly_rows": stargaze_hourly_rows,
         "visibility_mi": _visibility_mi(weather.current_visibility_m) if weather else None,
     }
     logger.info("Rendered dashboard for %s", place)
