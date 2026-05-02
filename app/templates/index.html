@@ -74,10 +74,7 @@
       </div>
       <p class="window"><span class="label">Best window</span> {{ stargazing_window }}</p>
 
-      <h3 class="table-title">Moon</h3>
-      <p class="sky-line">{{ astro.moon.phase_label }} (~{{ "%.0f"|format(astro.moon.illumination_percent) }}% lit)</p>
-
-      <h3 class="table-title">Hourly score (to 22:00)</h3>
+      <h3 class="table-title">Hourly score (to midnight)</h3>
       <div class="table-wrap hourly-mini-wrap">
         <table class="hourly hourly-mini">
           <thead>
@@ -99,7 +96,7 @@
             {% endfor %}
             {% if stargaze_hourly_rows|length == 0 %}
             <tr>
-              <td colspan="4" class="muted">No hourly rows for sunset to 22:00 yet.</td>
+              <td colspan="4" class="muted">No hourly rows for sunset to midnight yet.</td>
             </tr>
             {% endif %}
           </tbody>
@@ -107,6 +104,7 @@
       </div>
 
       <h3 class="table-title">Visible objects (~10&deg;+)</h3>
+      <p class="sky-line">Moon phase: {{ astro.moon.phase_label }} (~{{ "%.0f"|format(astro.moon.illumination_percent) }}% lit)</p>
       {% set visible_pts = astro.planets | selectattr("visible") | list %}
       <div class="table-wrap mini-list-wrap">
         <ul class="object-list object-list--compact object-list--inline">

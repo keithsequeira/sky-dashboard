@@ -330,12 +330,14 @@ def build_stargazing_hourly_rows(
     tz: ZoneInfo,
     moon_illumination_pct: float,
 ) -> list[HourlyStargazeRow]:
-    """Build sunset->22:00 local mini table rows for stargazing."""
+    """Build sunset->midnight local mini table rows for stargazing."""
     if not hourly:
         return []
 
     sunset_local = sunset.astimezone(tz)
-    cutoff = sunset_local.replace(hour=22, minute=0, second=0, microsecond=0)
+    cutoff = (sunset_local + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
     if cutoff <= sunset_local:
         return []
 
