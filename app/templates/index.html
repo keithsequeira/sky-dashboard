@@ -8,9 +8,13 @@
   <link rel="stylesheet" href="{{ request.url_for('static', path='style.css') }}" />
 </head>
 <body>
+<div class="dashboard-root">
   <header class="page-header">
     <h1>Sky Dashboard</h1>
-    <p class="subhead">{{ location_name }} | {{ "%.4f"|format(latitude) }}, {{ "%.4f"|format(longitude) }} | {{ timezone }}</p>
+    <div class="page-header__meta">
+      <p class="header-date">{{ current_date_label }}</p>
+      <p class="subhead">{{ location_name }} · {{ "%.4f"|format(latitude) }}, {{ "%.4f"|format(longitude) }} · {{ timezone }}</p>
+    </div>
   </header>
 
   {% if weather_error %}
@@ -29,35 +33,42 @@
     <section class="card card-status {{ soccer_class }}">
       <h2>Soccer outside</h2>
       {% if soccer_schedules %}
-      <p class="window"><span class="label">Next scheduled session</span> {{ soccer_schedules[0].session_label }}</p>
-      <div class="score-line">
-        <p class="verdict">{{ soccer_schedules[0].verdict }}</p>
-        <p class="reason">{{ soccer_schedules[0].reason }}</p>
+      <div class="session-row">
+        <div class="session-row__left">
+          <span class="session-row__label">Next scheduled session</span>
+          <span class="session-row__when">{{ soccer_schedules[0].session_label }}</span>
+        </div>
+        <p class="verdict verdict--end">{{ soccer_schedules[0].verdict }}</p>
       </div>
+      <p class="reason">{{ soccer_schedules[0].reason }}</p>
       {% if soccer_schedules|length > 1 %}
       <div class="block-sep"></div>
-      <p class="window"><span class="label">Also on</span> {{ soccer_schedules[1].session_label }}</p>
-      <div class="score-line score-line--small">
-        <p class="verdict small">{{ soccer_schedules[1].verdict }}</p>
-        <p class="reason small">{{ soccer_schedules[1].reason }}</p>
+      <div class="session-row">
+        <div class="session-row__left">
+          <span class="session-row__label">Also on</span>
+          <span class="session-row__when">{{ soccer_schedules[1].session_label }}</span>
+        </div>
+        <p class="verdict verdict--end small">{{ soccer_schedules[1].verdict }}</p>
       </div>
+      <p class="reason small">{{ soccer_schedules[1].reason }}</p>
       {% endif %}
       {% if soccer %}
       <div class="block-sep"></div>
       <div class="subcard {{ soccer_daily_class }}">
-        <h3>Today's soccer outlook</h3>
-        <div class="score-line score-line--small">
-          <p class="verdict small">{{ soccer.verdict }}</p>
-          <p class="reason small">{{ soccer.reason }}</p>
+        <div class="session-row session-row--section">
+          <h3>Today's soccer outlook</h3>
+          <p class="verdict verdict--end small">{{ soccer.verdict }}</p>
         </div>
+        <p class="reason small">{{ soccer.reason }}</p>
         <p class="window"><span class="label">Best window</span> {{ soccer_window }}</p>
       </div>
       {% endif %}
       {% elif soccer %}
-      <div class="score-line">
-        <p class="verdict">{{ soccer.verdict }}</p>
-        <p class="reason">{{ soccer.reason }}</p>
+      <div class="session-row">
+        <span class="session-row__when session-row__when--solo">Today's outlook</span>
+        <p class="verdict verdict--end">{{ soccer.verdict }}</p>
       </div>
+      <p class="reason">{{ soccer.reason }}</p>
       <p class="window"><span class="label">Best window</span> {{ soccer_window }}</p>
       {% else %}
       <p class="verdict muted">—</p>
@@ -66,64 +77,94 @@
     </section>
 
     <section class="card card-status {{ stargaze_class }}">
-      <h2>Stargazing tonight</h2>
       {% if stargaze %}
-      <div class="score-line">
-        <p class="verdict">{{ stargaze.forecast_verdict }}</p>
+      <div class="card-panel card-panel--hero">
+        <div class="card-title-row">
+          <h2>Stargazing tonight</h2>
+          <p class="verdict verdict--end">{{ stargaze.forecast_verdict }}</p>
+        </div>
         <p class="reason">{{ stargaze.forecast_reason }}</p>
+        <p class="window"><span class="label">Best window</span> {{ stargazing_window }}</p>
       </div>
-      <p class="window"><span class="label">Best window</span> {{ stargazing_window }}</p>
 
-      <h3 class="table-title">Hourly score (to midnight)</h3>
-      <div class="table-wrap hourly-mini-wrap">
-        <table class="hourly hourly-mini">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Cloud%</th>
-              <th>Rain%</th>
-              <th>Score</th>
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in stargaze_hourly_rows %}
-            <tr>
-              <td>{{ row.time.strftime("%H:%M") }}</td>
-              <td>{{ row.cloud_cover }}</td>
-              <td>{{ row.rain_probability }}</td>
-              <td class="score-{{ row.verdict|lower }}">{{ row.verdict }}</td>
-            </tr>
-            {% endfor %}
-            {% if stargaze_hourly_rows|length == 0 %}
-            <tr>
-              <td colspan="4" class="muted">No hourly rows for sunset to midnight yet.</td>
-            </tr>
+      <div class="block-sep block-sep--stargaze" aria-hidden="true"></div>
+
+      <div class="card-panel card-panel--hourly">
+        <h3 class="table-title table-title--panel">Hourly score (to midnight)</h3>
+        <div class="table-wrap hourly-mini-wrap">
+          <table class="hourly hourly-mini">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Cloud%</th>
+                <th>Rain%</th>
+                <th>Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in stargaze_hourly_rows %}
+              <tr>
+                <td>{{ row.time.strftime("%H:%M") }}</td>
+                <td>{{ row.cloud_cover }}</td>
+                <td>{{ row.rain_probability }}</td>
+                <td class="score-{{ row.verdict|lower }}">{{ row.verdict }}</td>
+              </tr>
+              {% endfor %}
+              {% if stargaze_hourly_rows|length == 0 %}
+              <tr>
+                <td colspan="4" class="muted">No hourly rows for sunset to midnight yet.</td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="block-sep block-sep--stargaze" aria-hidden="true"></div>
+
+      <div class="card-panel card-panel--objects">
+        <h3 class="table-title table-title--panel">Visible objects (~10&deg;+)</h3>
+        <p class="sky-line sky-line--panel">Moon phase: {{ astro.moon.phase_label }} (~{{ "%.0f"|format(astro.moon.illumination_percent) }}% lit)</p>
+        {% set visible_pts = astro.planets | selectattr("visible") | list %}
+        <div class="table-wrap mini-list-wrap">
+          {% if visible_pts|length > 0 %}
+          <table class="hourly hourly-mini object-visible-table">
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>Direction</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in visible_pts %}
+              <tr class="obj-visible-row">
+                <td><span class="obj-name">{{ p.name }}</span></td>
+                <td class="obj-dir">{{ p.direction }}</td>
+                <td class="obj-detail">{{ p.detail }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <ul class="object-list object-list--compact object-list--inline">
+            {% if astro.planets|length == 0 %}
+            <li class="muted">Planet positions unavailable.</li>
+            {% else %}
+            <li class="muted">Nothing above ~10&deg; tonight (Moon/planets low or below horizon).</li>
             {% endif %}
-          </tbody>
-        </table>
-      </div>
-
-      <h3 class="table-title">Visible objects (~10&deg;+)</h3>
-      <p class="sky-line">Moon phase: {{ astro.moon.phase_label }} (~{{ "%.0f"|format(astro.moon.illumination_percent) }}% lit)</p>
-      {% set visible_pts = astro.planets | selectattr("visible") | list %}
-      <div class="table-wrap mini-list-wrap">
-        <ul class="object-list object-list--compact object-list--inline">
-          {% for p in visible_pts %}
-          <li class="obj-visible">
-            <span class="obj-name">{{ p.name }}</span>
-            <span class="obj-detail">{{ p.detail }}</span>
-          </li>
-          {% endfor %}
-          {% if astro.planets|length == 0 %}
-          <li class="muted">Planet positions unavailable.</li>
-          {% elif visible_pts|length == 0 %}
-          <li class="muted">Nothing above ~10&deg; tonight (Moon/planets low or below horizon).</li>
+          </ul>
           {% endif %}
-        </ul>
+        </div>
       </div>
       {% else %}
-      <p class="verdict muted">—</p>
-      <p class="reason">Need live weather for sky quality hints.</p>
+      <div class="card-panel card-panel--hero">
+        <div class="card-title-row">
+          <h2>Stargazing tonight</h2>
+          <p class="verdict muted verdict--end">—</p>
+        </div>
+        <p class="reason">Need live weather for sky quality hints.</p>
+      </div>
       {% endif %}
     </section>
 
@@ -210,5 +251,6 @@
   <footer class="page-footer">
     <p>Refreshes every 15 minutes · Open-Meteo · Astral · Skyfield</p>
   </footer>
+</div>
 </body>
 </html>

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -82,6 +83,9 @@ async def dashboard(request: Request) -> HTMLResponse:
     )
 
     tz = ZoneInfo(tz_name)
+    now_local = datetime.now(tz)
+    current_date_label = f"{now_local:%a}, {now_local:%b} {now_local.day}, {now_local:%Y}"
+
     soccer_window = (
         best_soccer_window(weather.hourly[:12], tz) if weather else "Weather unavailable."
     )
@@ -114,6 +118,7 @@ async def dashboard(request: Request) -> HTMLResponse:
         "latitude": lat,
         "longitude": lon,
         "timezone": tz_name,
+        "current_date_label": current_date_label,
         "weather": weather,
         "weather_error": weather_error,
         "astro": astro,

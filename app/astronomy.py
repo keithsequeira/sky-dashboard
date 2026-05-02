@@ -38,6 +38,24 @@ class PlanetVisibility:
     name: str
     visible: bool
     detail: str
+    direction: str  # Compass toward object at best altitude (e.g. "Southwest"), or "—"
+
+
+def _compass_direction_8(azimuth_degrees: float) -> str:
+    """Map astronomical azimuth (0° = north, 90° = east) to an 8-point compass label."""
+    a = (float(azimuth_degrees) % 360.0 + 360.0) % 360.0
+    labels = (
+        "North",
+        "Northeast",
+        "East",
+        "Southeast",
+        "South",
+        "Southwest",
+        "West",
+        "Northwest",
+    )
+    idx = int((a + 22.5) / 45.0) % 8
+    return labels[idx]
 
 
 @dataclass
@@ -204,6 +222,7 @@ def _planet_visibility_skyfield(
 
     for label, key in targets:
         best_alt = -90.0
+        best_az_deg = 0.0
         best_when: datetime | None = None
         visible_any = False
         for sample in samples:
@@ -211,19 +230,27 @@ def _planet_visibility_skyfield(
             sky_t = ts.from_datetime(utc)
             body = eph["moon"] if key == "moon" else eph[key]
             apparent = here.at(sky_t).observe(body).apparent()
-            alt, _, _ = apparent.altaz()
+            altaz = apparent.altaz()
+            alt = altaz[0]
+            az = altaz[1]
             deg = alt.degrees
+            az_deg = az.degrees
             if deg > best_alt:
                 best_alt = deg
                 best_when = sample
+                best_az_deg = az_deg
             if deg >= min_alt_deg:
                 visible_any = True
         if visible_any and best_when is not None:
             tw = best_when.astimezone(tz)
             detail = f"Up to ~{best_alt:.0f}° near {_fmt_ampm(tw)}"
+            direction = _compass_direction_8(best_az_deg)
         else:
             detail = f"Below ~{min_alt_deg:.0f}° or not up this night"
-        results.append(PlanetVisibility(name=label, visible=visible_any, detail=detail))
+            direction = "—"
+        results.append(
+            PlanetVisibility(name=label, visible=visible_any, detail=detail, direction=direction)
+        )
 
     return results
 
